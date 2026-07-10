@@ -1,0 +1,35 @@
+{% comment %}
+  Affiliate Capture — app embed (Feature A).
+
+  Captures the affiliate id from the storefront URL, stores it (first-party cookie
+  + localStorage) for the configured attribution window, and autofills it into the
+  EasySell COD form's hidden custom field. The real config (param name, window,
+  field key) is fetched at runtime from the App Proxy: /apps/affiliate/config.
+
+  App embed blocks are deactivated by default — the merchant enables this in
+  Theme Editor → App embeds.
+{% endcomment %}
+
+<script>
+  window.__AFFILIATE_EMBED__ = {
+    enabled: {% if block.settings.enabled %}true{% else %}false{% endif %},
+    proxyBase: "/apps/affiliate"
+  };
+</script>
+
+{% schema %}
+{
+  "name": "Affiliate Capture",
+  "target": "body",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enabled",
+      "label": "Enable affiliate capture & autofill",
+      "info": "Captures the affiliate id from the link and fills it into the EasySell order form. Configure the param name and field key in the app admin.",
+      "default": true
+    }
+  ],
+  "javascript": "affiliate-capture.js"
+}
+{% endschema %}

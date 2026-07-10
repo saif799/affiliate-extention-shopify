@@ -1,0 +1,90 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+// ---------------------------------------------------------------------------
+// App-owned tables (Affiliate Attribution + Product Sync). See CLAUDE.md §4.2.
+// SQLite-safe: Shopify GIDs / order ids / money are stored as String.
+// ---------------------------------------------------------------------------
+
+/// One row per shop that installs the app. Holds the encrypted Platform API key
+/// and install/uninstall lifecycle state.
+model AppShop {
+  shop                    String    @id
+  platformApiKeyEncrypted String?
+  installedAt             DateTime  @default(now())
+  uninstalledAt           DateTime?
+  isActive                Boolean   @default(true)
+}
+
+/// Per-shop configuration read by the App Proxy (Feature A) and the admin UI.
+model AppSettings {
+  shop                  String   @id
+  affiliateParamName    String   @default("ref")
+  attributionWindowDays Int      @default(30)
+  easysellFieldKey      String   @default("affiliate_id")
+  embedActive           Boolean  @default(false)
+  updatedAt             DateTime @default(now()) @updatedAt
+}
+
+/// Maps a Platform product to the Shopify product/variant it was synced into,
+/// so re-syncing updates instead of duplicating (Feature C).
+model ProductMapping {
+  id                String   @id @default(cuid())
+  shop              String
+  platformProductId String
+  shopifyProductId  String
+  shopifyVariantId  String
+  lastSyncedAt      DateTime @default(now()) @updatedAt
+
+  @@unique([shop, platformProductId])
+  @@index([shop])
+}
+
+/// One row per attributed order (Feature B). Idempotent on (shop, order id).
+model Attribution {
+  id             String   @id @default(cuid())
+  shop           String
+  shopifyOrderId String
+  affiliateId    String
+  orderTotal     String?
+  currency       String?
+  capturedAt     DateTime?
+  rawPayloadRef  String?
+  createdAt      DateTime @default(now())
+
+  @@unique([shop, shopifyOrderId])
+  @@index([shop])
+  @@index([affiliateId])
+}
